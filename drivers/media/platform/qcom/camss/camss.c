@@ -5553,6 +5553,194 @@ static const struct camss_resources msm8996_resources = {
 	.vfe_num = ARRAY_SIZE(vfe_res_8x96),
 };
 
+/* SM6115: CSID530 и TFE530 имеют общую физическую базу.
+ * DT выделяет TFE окно со смещением 0x1000, поэтому для RAW
+ * применимы операции 340 без повторного смещения адресов.
+ */
+static const struct camss_subdev_resources csiphy_res_6115[] = {
+	/* CSIPHY0 */
+	{
+		.regulators = {
+			{ .supply = "vdd-csiphy-1p2", .init_load_uA = 0 },
+		},
+		.clock = { "top_ahb", "ahb", "csiphy0", "csiphy0_timer" },
+		.clock_rate = { { 0 },
+				{ 0 },
+				{ 240000000, 341333333, 384000000 },
+				{ 100000000, 200000000, 268800000 }  },
+		.reg = { "csiphy0" },
+		.interrupt = { "csiphy0" },
+		.csiphy = {
+			.id = 0,
+			.hw_ops = &csiphy_ops_3ph_1_0,
+			.formats = &csiphy_formats_sdm845
+		}
+	},
+
+	/* CSIPHY1 */
+	{
+		.regulators = {
+			{ .supply = "vdd-csiphy-1p2", .init_load_uA = 0 },
+		},
+		.clock = { "top_ahb", "ahb", "csiphy1", "csiphy1_timer" },
+		.clock_rate = { { 0 },
+				{ 0 },
+				{ 240000000, 341333333, 384000000 },
+				{ 100000000, 200000000, 268800000 }  },
+		.reg = { "csiphy1" },
+		.interrupt = { "csiphy1" },
+		.csiphy = {
+			.id = 1,
+			.hw_ops = &csiphy_ops_3ph_1_0,
+			.formats = &csiphy_formats_sdm845
+		}
+	},
+	/* CSIPHY2 */
+	{
+		.regulators = {
+			{ .supply = "vdd-csiphy-1p2", .init_load_uA = 0 },
+		},
+		.clock = { "top_ahb", "ahb", "csiphy2", "csiphy2_timer" },
+		.clock_rate = { { 0 },
+				{ 0 },
+				{ 240000000, 341333333, 384000000 },
+				{ 100000000, 200000000, 268800000 }  },
+		.reg = { "csiphy2" },
+		.interrupt = { "csiphy2" },
+		.csiphy = {
+			.id = 2,
+			.hw_ops = &csiphy_ops_3ph_1_0,
+			.formats = &csiphy_formats_sdm845
+		}
+	}
+};
+
+static const struct camss_subdev_resources csid_res_6115[] = {
+	/* CSID0 */
+	{
+		.regulators = {},
+		.clock = { "top_ahb", "ahb", "csi0", "vfe0_cphy_rx", "vfe0" },
+		.clock_rate = { { 0 },
+				{ 0 },
+				{ 192000000, 240000000, 384000000, 426400000 },
+				{ 0 },
+				{ 0 } },
+		.reg = { "csid0" },
+		.interrupt = { "csid0" },
+		.csid = {
+			.hw_ops = &csid_ops_340,
+			.parent_dev_ops = &vfe_parent_dev_ops,
+			.formats = &csid_formats_gen2
+		}
+	},
+
+	/* CSID1 */
+	{
+		.regulators = {},
+		.clock = { "top_ahb", "ahb", "csi1", "vfe1_cphy_rx", "vfe1" },
+		.clock_rate = { { 0 },
+				{ 0 },
+				{ 192000000, 240000000, 384000000, 426400000 },
+				{ 0 },
+				{ 0 } },
+		.reg = { "csid1" },
+		.interrupt = { "csid1" },
+		.csid = {
+			.hw_ops = &csid_ops_340,
+			.parent_dev_ops = &vfe_parent_dev_ops,
+			.formats = &csid_formats_gen2
+		}
+	},
+	/* CSID2 */
+	{
+		.regulators = {},
+		.clock = { "top_ahb", "ahb", "csi2", "vfe2_cphy_rx", "vfe2" },
+		.clock_rate = { { 0 },
+				{ 0 },
+				{ 192000000, 240000000, 384000000, 426400000 },
+				{ 0 },
+				{ 0 } },
+		.reg = { "csid2" },
+		.interrupt = { "csid2" },
+		.csid = {
+			.hw_ops = &csid_ops_340,
+			.parent_dev_ops = &vfe_parent_dev_ops,
+			.formats = &csid_formats_gen2
+		}
+	}
+};
+
+static const struct camss_subdev_resources vfe_res_6115[] = {
+	/* VFE0 */
+	{
+		.regulators = {},
+		.clock = { "top_ahb", "ahb", "axi", "vfe0", "camnoc_rt_axi", "camnoc_nrt_axi" },
+		.clock_rate = { { 0 },
+				{ 0 },
+				{ 0 },
+				{ 19200000, 153600000, 192000000, 256000000, 384000000, 460800000, 576000000 },
+				{ 0 },
+				{ 0 }, },
+		.reg = { "vfe0" },
+		.interrupt = { "vfe0" },
+		.vfe = {
+			.line_num = 4,
+			.hw_ops = &vfe_ops_340,
+			.formats_rdi = &vfe_formats_rdi_845,
+			.formats_pix = &vfe_formats_pix_845
+		}
+	},
+
+	/* VFE1 */
+	{
+		.regulators = {},
+		.clock = { "top_ahb", "ahb", "axi", "vfe1", "camnoc_rt_axi", "camnoc_nrt_axi" },
+		.clock_rate = { { 0 },
+				{ 0 },
+				{ 0 },
+				{ 19200000, 153600000, 192000000, 256000000, 384000000, 460800000, 576000000 },
+				{ 0 },
+				{ 0 }, },
+		.reg = { "vfe1" },
+		.interrupt = { "vfe1" },
+		.vfe = {
+			.line_num = 4,
+			.hw_ops = &vfe_ops_340,
+			.formats_rdi = &vfe_formats_rdi_845,
+			.formats_pix = &vfe_formats_pix_845
+		}
+	},
+	/* VFE2 */
+	{
+		.regulators = {},
+		.clock = { "top_ahb", "ahb", "axi", "vfe2", "camnoc_rt_axi", "camnoc_nrt_axi" },
+		.clock_rate = { { 0 },
+				{ 0 },
+				{ 0 },
+				{ 19200000, 153600000, 192000000, 256000000, 384000000, 460800000, 576000000 },
+				{ 0 },
+				{ 0 }, },
+		.reg = { "vfe2" },
+		.interrupt = { "vfe2" },
+		.vfe = {
+			.line_num = 4,
+			.hw_ops = &vfe_ops_340,
+			.formats_rdi = &vfe_formats_rdi_845,
+			.formats_pix = &vfe_formats_pix_845
+		}
+	},
+};
+
+static const struct camss_resources sm6115_resources = {
+	.version = CAMSS_6115,
+	.csiphy_res = csiphy_res_6115,
+	.csid_res = csid_res_6115,
+	.vfe_res = vfe_res_6115,
+	.csiphy_num = ARRAY_SIZE(csiphy_res_6115),
+	.csid_num = ARRAY_SIZE(csid_res_6115),
+	.vfe_num = ARRAY_SIZE(vfe_res_6115),
+};
+
 static const struct camss_resources qcm2290_resources = {
 	.version = CAMSS_2290,
 	.csiphy_res = csiphy_res_2290,
@@ -5752,6 +5940,7 @@ static const struct of_device_id camss_dt_match[] = {
 	{ .compatible = "qcom,sdm660-camss", .data = &sdm660_resources },
 	{ .compatible = "qcom,sdm670-camss", .data = &sdm670_resources },
 	{ .compatible = "qcom,sdm845-camss", .data = &sdm845_resources },
+	{ .compatible = "qcom,sm6115-camss", .data = &sm6115_resources },
 	{ .compatible = "qcom,sm6150-camss", .data = &sm6150_resources },
 	{ .compatible = "qcom,sm6350-camss", .data = &sm6350_resources },
 	{ .compatible = "qcom,sm8250-camss", .data = &sm8250_resources },
@@ -5812,7 +6001,67 @@ static struct platform_driver qcom_camss_driver = {
 	},
 };
 
-module_platform_driver(qcom_camss_driver);
+/* Под QEMU все регистры заменены обычной памятью, физические адреса не используются. */
+static int __init test530(void)
+{
+	struct csid_device *c = kzalloc(sizeof(*c), GFP_KERNEL);
+	struct vfe_device *v = kzalloc(sizeof(*v), GFP_KERNEL);
+	struct camss *cam = kzalloc(sizeof(*cam), GFP_KERNEL);
+	u8 *mem = kzalloc(0x5000, GFP_KERNEL);
+	int rc = -ENOMEM, i;
+
+	if (!c || !v || !cam || !mem)
+		goto out;
+	rc = -EINVAL;
+	c->camss = cam;
+	cam->res = &sm6115_resources;
+	c->base = (void __iomem *)mem;
+	v->base = (void __iomem *)(mem + 0x1000);
+	for (i = 0; i < 3; i++) {
+		c->res = &sm6115_resources.csid_res[i].csid;
+		v->res = &sm6115_resources.vfe_res[i].vfe;
+		c->phy.csiphy_id = i;
+		c->phy.lane_cnt = 2;
+		c->phy.lane_assign = 0x10;
+		c->phy.en_vc = BIT(i);
+		c->fmt[MSM_CSID_PAD_FIRST_SRC + i].code = MEDIA_BUS_FMT_SBGGR10_1X10;
+		c->res->hw_ops->configure_stream(c, 1);
+		if (readl(c->base + 0x100) != (((i + 1) << 20) | 0x101) ||
+		    readl(c->base + 0x300 + i * 256) != (BIT(31) | (i << 27) | 0x2bf000) ||
+		    readl(c->base + 0x308 + i * 256) != 1)
+			goto out;
+		v->res->hw_ops->reg_update(v, i);
+		v->res->hw_ops->vfe_wm_update(v, i, 0x9000 + i, NULL);
+		if (readl(c->base + 0x102c) != BIT(i + 1) ||
+		    readl(c->base + 0x2304 + i * 256) != 0x9000 + i)
+			goto out;
+		v->res->hw_ops->reg_update_clear(v, i);
+		c->res->hw_ops->configure_stream(c, 0);
+		if (readl(c->base + 0x308 + i * 256) || v->reg_update)
+			goto out;
+		pr_info("CAM530 PASS PHY%d CSID RAW10 RDI%d TFE WM%d stop\n", i, i, 7 + i);
+	}
+	rc = 0;
+out:
+	kfree(mem);
+	kfree(cam);
+	kfree(v);
+	kfree(c);
+	return rc;
+}
+
+static int __init cam530_init(void)
+{
+	if (of_machine_is_compatible("linux,dummy-virt") && test530())
+		return -EINVAL;
+	return platform_driver_register(&qcom_camss_driver);
+}
+module_init(cam530_init);
+static void __exit cam530_exit(void)
+{
+	platform_driver_unregister(&qcom_camss_driver);
+}
+module_exit(cam530_exit);
 
 MODULE_DESCRIPTION("Qualcomm Camera Subsystem driver");
 MODULE_AUTHOR("Todor Tomov <todor.tomov@linaro.org>");

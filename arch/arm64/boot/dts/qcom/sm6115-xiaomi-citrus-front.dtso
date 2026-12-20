@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/dts-v1/;
+/plugin/;
+// Только для проверенного DTB D5 без __symbols__: 2 GCC, 0x28 TLMM, 0x31 SMMU.
+&{/soc@0/pinctrl@500000} {
+	cci1_pins: camera-cci1-state {
+		pins = "gpio29", "gpio30";
+		function = "cci_i2c";
+		bias-pull-up;
+		drive-strength = <2>;
+	};
+	mclk1_pins: camera-mclk1-state {
+		pins = "gpio21";
+		function = "cam_mclk";
+		bias-disable;
+		drive-strength = <4>;
+	};
+};
+&{/} {
+	// GPIO управляют внешними ключами, напряжения определены платой.
+	front_avdd: regulator-front-avdd {
+		compatible = "regulator-fixed";
+		regulator-name = "citrus-front-avdd";
+		gpio = <0x28 66 0>;
+		enable-active-high;
+	};
+	front_dvdd: regulator-front-dvdd {
+		compatible = "regulator-fixed";
+		regulator-name = "citrus-front-dvdd";
+		gpio = <0x28 31 0>;
+		enable-active-high;
+	};
+};
+&{/soc@0} {
+	#address-cells = <2>;
+	#size-cells = <2>;
+	camss@5c52000 {
+		compatible = "qcom,sm6115-camss";
+		status = "okay";
+		reg = <0 0x5c52000 0 0x1000>, <0 0x5c53000 0 0x1000>, <0 0x5c54000 0 0x1000>,
+		      <0 0x5c6e000 0 0x1000>, <0 0x5c75000 0 0x1000>, <0 0x5c7c000 0 0x1000>,
+		      <0 0x5c6f000 0 0x4000>, <0 0x5c76000 0 0x4000>, <0 0x5c7d000 0 0x4000>;
+		reg-names = "csiphy0","csiphy1","csiphy2","csid0","csid1","csid2","vfe0","vfe1","vfe2";
+		interrupts = <0 72 1>, <0 73 1>, <0 74 1>, <0 210 1>, <0 212 1>, <0 77 1>,
+		             <0 211 1>, <0 213 1>, <0 78 1>;
+		interrupt-names = "csiphy0","csiphy1","csiphy2","csid0","csid1","csid2","vfe0","vfe1","vfe2";
+		clocks = <2 154>, <2 156>, <2 32>, <2 37>, <2 54>,
+		         <2 162>, <2 18>, <2 163>, <2 20>, <2 164>, <2 22>,
+		         <2 41>, <2 46>, <2 51>, <2 38>, <2 40>, <2 43>, <2 45>, <2 48>, <2 50>;
+		clock-names = "ahb","axi","camnoc_nrt_axi","camnoc_rt_axi","top_ahb",
+		              "csiphy0","csiphy0_timer","csiphy1","csiphy1_timer","csiphy2","csiphy2_timer",
+		              "csi0","csi1","csi2","vfe0","vfe0_cphy_rx","vfe1","vfe1_cphy_rx","vfe2","vfe2_cphy_rx";
+		iommus = <0x31 0x400 0>;
+		power-domains = <2 0>;
+		vdd-csiphy-1p2-supply = <0x4b>;
+		ports {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			port@2 {
+				reg = <2>;
+				phy2: endpoint {
+					remote-endpoint = <&front>;
+					bus-type = <4>;
+					clock-lanes = <2>;
+					data-lanes = <0 1>;
+				};
+			};
+		};
+	};
+	cci@5c1b000 {
+		compatible = "qcom,sm6115-cci";
+		status = "okay";
+		reg = <0 0x5c1b000 0 0x1000>;
+		interrupts = <0 206 1>;
+		clocks = <2 154>, <2 54>, <2 160>;
+		clock-names = "ahb","top_ahb","cci";
+		assigned-clocks = <2 161>;
+		assigned-clock-rates = <37500000>;
+		power-domains = <2 0>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&cci1_pins>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+		i2c-bus@1 {
+			reg = <1>;
+			clock-frequency = <100000>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			// Профили Sunny и Ofilm используют адрес 0x6c в восьмибитной записи.
+			camera@36 {
+				compatible = "ovti,ov8856";
+				status = "okay";
+				reg = <0x36>;
+				pinctrl-names = "default";
+				pinctrl-0 = <&mclk1_pins>;
+				clocks = <2 26>;
+				clock-names = "xvclk";
+				assigned-clocks = <2 26>;
+				assigned-clock-rates = <19200000>;
+				reset-gpios = <0x28 19 1>;
+				dovdd-supply = <0x7a>;
+				avdd-supply = <&front_avdd>;
+				dvdd-supply = <&front_dvdd>;
+				xiaomi,citrus-power-sequence;
+				rotation = <270>;
+				orientation = <0>;
+				port {
+					front: endpoint {
+						remote-endpoint = <&phy2>;
+						clock-lanes = <0>;
+						data-lanes = <1 2>;
+						link-frequencies = /bits/ 64 <720000000 360000000>;
+					};
+				};
+			};
+		};
+	};
+};

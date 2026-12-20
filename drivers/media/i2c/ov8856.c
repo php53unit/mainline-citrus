@@ -1422,6 +1422,7 @@ struct ov8856 {
 	struct v4l2_ctrl_handler ctrl_handler;
 
 	struct clk		*xvclk;
+	bool citrus;
 	struct gpio_desc	*reset_gpio;
 	struct regulator_bulk_data supplies[ARRAY_SIZE(ov8856_supply_names)];
 
@@ -2076,6 +2077,51 @@ static int ov8856_set_stream(struct v4l2_subdev *sd, int enable)
 	return ret;
 }
 
+/* Порядок Sunny/Ofilm для citrus. L9 общая с аудио, берём только свою ссылку. */
+static int citrus_power_up(struct ov8856 *s)
+{
+	int ret;
+
+	gpiod_set_value_cansleep(s->reset_gpio, 1);
+	usleep_range(2000, 2500);
+	ret = regulator_enable(s->supplies[1].consumer);
+	if (ret)
+		return ret;
+	ret = regulator_enable(s->supplies[0].consumer);
+	if (ret)
+		goto avdd;
+	ret = regulator_enable(s->supplies[2].consumer);
+	if (ret)
+		goto vio;
+	usleep_range(2000, 2500);
+	gpiod_set_value_cansleep(s->reset_gpio, 0);
+	usleep_range(2000, 2500);
+	ret = clk_prepare_enable(s->xvclk);
+	if (!ret) {
+		usleep_range(1000, 1500);
+		return 0;
+	}
+	gpiod_set_value_cansleep(s->reset_gpio, 1);
+	usleep_range(1000, 1500);
+	regulator_disable(s->supplies[2].consumer);
+vio:
+	regulator_disable(s->supplies[0].consumer);
+avdd:
+	regulator_disable(s->supplies[1].consumer);
+	return ret;
+}
+
+static void citrus_power_down(struct ov8856 *s)
+{
+	clk_disable_unprepare(s->xvclk);
+	usleep_range(1000, 1500);
+	gpiod_set_value_cansleep(s->reset_gpio, 1);
+	usleep_range(1000, 1500);
+	regulator_disable(s->supplies[2].consumer);
+	regulator_disable(s->supplies[0].consumer);
+	regulator_disable(s->supplies[1].consumer);
+}
+
 static int ov8856_power_on(struct device *dev)
 {
 	struct v4l2_subdev *sd = dev_get_drvdata(dev);
@@ -2084,6 +2130,9 @@ static int ov8856_power_on(struct device *dev)
 
 	if (is_acpi_node(dev_fwnode(dev)))
 		return 0;
+
+	if (ov8856->citrus)
+		return citrus_power_up(ov8856);
 
 	ret = clk_prepare_enable(ov8856->xvclk);
 	if (ret < 0) {
@@ -2122,6 +2171,11 @@ static int ov8856_power_off(struct device *dev)
 
 	if (is_acpi_node(dev_fwnode(dev)))
 		return 0;
+
+	if (ov8856->citrus) {
+		citrus_power_down(ov8856);
+		return 0;
+	}
 
 	gpiod_set_value_cansleep(ov8856->reset_gpio, 1);
 	regulator_bulk_disable(ARRAY_SIZE(ov8856_supply_names),
@@ -2289,13 +2343,17 @@ static int ov8856_get_hwcfg(struct ov8856 *ov8856)
 				     "could not get xvclk clock\n");
 
 	xvclk_rate = clk_get_rate(ov8856->xvclk);
+	if (ov8856->citrus && xvclk_rate != OV8856_XVCLK_19_2)
+		return -EINVAL;
 	if (xvclk_rate != OV8856_XVCLK_19_2)
 		dev_warn(dev, "external clock rate %u is unsupported",
 			 xvclk_rate);
 
 	if (!is_acpi_node(fwnode)) {
 		ov8856->reset_gpio = devm_gpiod_get_optional(dev, "reset",
-							     GPIOD_OUT_LOW);
+							     ov8856->citrus ? GPIOD_OUT_HIGH : GPIOD_OUT_LOW);
+		if (ov8856->citrus && !ov8856->reset_gpio)
+			return -EINVAL;
 		if (IS_ERR(ov8856->reset_gpio))
 			return PTR_ERR(ov8856->reset_gpio);
 
@@ -2327,7 +2385,7 @@ static int ov8856_get_hwcfg(struct ov8856 *ov8856)
 		goto check_hwcfg_error;
 	}
 
-	dev_dbg(dev, "Using %u data lanes\n", ov8856->cur_mode->data_lanes);
+	dev_dbg(dev, "Using %u data lanes\n", bus_cfg.bus.mipi_csi2.num_data_lanes);
 
 	if (bus_cfg.bus.mipi_csi2.num_data_lanes == 2)
 		ov8856->priv_lane = &lane_cfg_2;
@@ -2388,6 +2446,7 @@ static int ov8856_probe(struct i2c_client *client)
 		return -ENOMEM;
 
 	ov8856->dev = &client->dev;
+	ov8856->citrus = device_property_read_bool(&client->dev, "xiaomi,citrus-power-sequence");
 
 	ret = ov8856_get_hwcfg(ov8856);
 	if (ret)
